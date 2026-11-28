@@ -28,6 +28,11 @@ import { strings, type Strings } from "@/lib/strings";
 import { ageLabel, detectLang, fullDate, type Lang } from "@/lib/time";
 import { isHueMap, isMode, isStringArray, usePersistentState } from "@/hooks/usePersistentState";
 
+// bb's own "needs you" colour; themes without it fall back to primary.
+const ATTENTION = "var(--attention,var(--primary))";
+const ATTENTION_FG = "var(--attention-foreground,var(--primary-foreground))";
+const ATTENTION_SURFACE = `color-mix(in oklab, ${ATTENTION} 14%, transparent)`;
+
 const PERSONAL_GRADIENT =
   "linear-gradient(135deg, oklch(0.7 0.14 20), oklch(0.7 0.14 140), oklch(0.7 0.14 260))";
 
@@ -251,10 +256,13 @@ function AttentionBar({
           onClick={() => onToggle("input")}
           className={cn(
             pill,
-            active === "input"
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-primary/50 bg-primary/10 text-foreground hover:bg-primary/20",
+            active === "input" ? "font-semibold" : "text-foreground hover:brightness-110",
           )}
+          style={{
+            borderColor: ATTENTION,
+            background: active === "input" ? ATTENTION : ATTENTION_SURFACE,
+            color: active === "input" ? ATTENTION_FG : undefined,
+          }}
         >
           <AttentionDot kind="input" inverted={active === "input"} />
           {t.needsYouCount(inputCount)}
@@ -283,12 +291,19 @@ function AttentionBar({
 
 /** The left-column marker: a pulsing ring for "needs you", a solid dot for unread. */
 function AttentionDot({ kind, inverted = false }: { kind: "input" | "unread"; inverted?: boolean }) {
-  const fill = inverted ? "bg-primary-foreground" : "bg-primary";
-  if (kind === "unread") return <span aria-hidden className={cn("size-2 shrink-0 rounded-full", fill)} />;
+  if (kind === "unread") {
+    return (
+      <span
+        aria-hidden
+        className={cn("size-2 shrink-0 rounded-full", inverted ? "bg-primary-foreground" : "bg-primary")}
+      />
+    );
+  }
+  const fill = { background: inverted ? ATTENTION_FG : ATTENTION };
   return (
     <span aria-hidden className="relative flex size-2.5 shrink-0">
-      <span className={cn("absolute inset-0 animate-ping rounded-full opacity-60", fill)} />
-      <span className={cn("relative size-2.5 rounded-full", fill)} />
+      <span className="absolute inset-0 animate-ping rounded-full opacity-70" style={fill} />
+      <span className="relative size-2.5 rounded-full" style={fill} />
     </span>
   );
 }
@@ -570,7 +585,8 @@ const ThreadRow = memo(function ThreadRow({
   const style = {
     "--chroma": accent,
     paddingLeft: `${10 + depth * 14}px`,
-    background: isActive ? hueColor(color.hue, 0.18) : undefined,
+    background: isActive ? hueColor(color.hue, 0.18) : needsInput ? ATTENTION_SURFACE : undefined,
+    ...(needsInput ? { boxShadow: `inset 0 0 0 1px ${ATTENTION}` } : {}),
   } as CSSProperties;
   const barStyle: CSSProperties = dashed
     ? {
@@ -604,10 +620,8 @@ const ThreadRow = memo(function ThreadRow({
           title={`${thread.displayTitle}\n${t.lastActivity}: ${fullDate(lastActive, lang)}\n${t.created}: ${fullDate(thread.createdAt, lang)}`}
           className={cn(
             "relative flex items-start gap-2 rounded-md py-1.5 pr-8 no-underline transition-colors",
-            !isActive && (needsInput ? "bg-primary/10 hover:bg-primary/15" : "hover:bg-accent/60"),
-            needsInput
-              ? "ring-1 ring-inset ring-primary/60"
-              : layout !== null && "ring-1 ring-inset ring-[color:var(--chroma)]",
+            !isActive && !needsInput && "hover:bg-accent/60",
+            !needsInput && layout !== null && "ring-1 ring-inset ring-[color:var(--chroma)]",
           )}
         >
           <span aria-hidden className="absolute inset-y-1.5 w-[3px] rounded-full" style={barStyle} />
@@ -618,9 +632,7 @@ const ThreadRow = memo(function ThreadRow({
               <AttentionDot kind="unread" />
             ) : status.indicator !== "none" || status.rowStatus !== null ? (
               <ThreadStatusGlyph indicator={status.indicator} rowStatus={status.rowStatus} size="compact" />
-            ) : (
-              <span className="size-1.5 rounded-full" style={{ background: accent, opacity: 0.55 }} />
-            )}
+            ) : null}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span
@@ -633,7 +645,10 @@ const ThreadRow = memo(function ThreadRow({
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
               {needsInput ? (
-                <span className="shrink-0 rounded bg-primary px-1 font-medium text-primary-foreground">
+                <span
+                  className="shrink-0 rounded px-1 font-semibold"
+                  style={{ background: ATTENTION, color: ATTENTION_FG }}
+                >
                   {t.needsYou}
                 </span>
               ) : null}
