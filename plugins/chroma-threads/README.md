@@ -1,7 +1,7 @@
 # bb-plugin-chroma-threads
 
 A sidebar thread list that combines time and project instead of making you pick
-one. Threads are grouped by recency — Pinned, Running, Last hour, Today,
+one. Threads are grouped by recency — Needs you, Pinned, Running, Last hour, Today,
 Yesterday, This week, This month, Older (collapsed) — and every row carries its
 project's colour, with the full title wrapped instead of truncated. A
 Time | Project toggle switches to one group per project.
@@ -14,6 +14,11 @@ Time | Project toggle switches to one group per project.
   shares a colour. Task words (fix, debug, depurar, revisión, …) are ignored.
 - **Legend chips** filter by project (several at once); the search box matches
   title, project and branch, accent-insensitive.
+- **Attention**: a thread waiting for you (a question or an approval) jumps to
+  the top *Needs you* group with a pulsing dot, a tinted row and a "Needs you"
+  tag; an unread thread gets a solid dot on the left and a bold title. Above
+  the list, "2 need you · 4 unread" counts them; click either to show only
+  those. Both colours come from the theme's `primary` token.
 - Each row shows its age (3 h, 2 d) in its colour, the project or topic, the
   branch, and the usual thread menu on `…` and right click. Sub-threads fold
   under their parent.

@@ -15,6 +15,10 @@ export interface ThreadNode {
   isBusy: boolean;
   /** This node or a descendant matches the search query. */
   matches: boolean;
+  /** This node or a descendant is waiting for the user (question, approval). */
+  needsInput: boolean;
+  /** This node or a descendant has news the user has not read. */
+  unread: boolean;
 }
 
 export interface Family {
@@ -48,7 +52,13 @@ export interface Model {
   legend: LegendEntry[];
   total: number;
   shown: number;
+  /** Visible threads waiting for the user / unread, before any filter. */
+  inputCount: number;
+  unreadCount: number;
 }
+
+/** Narrow the list to threads that want attention. */
+export type AttentionFilter = "input" | "unread" | null;
 
 const BUSY_STATUSES = new Set(["starting", "active", "stopping", "provisioning", "waiting-for-host"]);
 
@@ -75,6 +85,7 @@ export interface ModelInput {
   mode: "time" | "project";
   query: string;
   selectedKeys: readonly string[];
+  attention: AttentionFilter;
   now: number;
   personalLabel: string;
   bucketLabels: Record<BucketId, string>;
@@ -127,6 +138,8 @@ export function buildModel(input: ModelInput): Model {
       lastActive: Math.max(thread.updatedAt, ...children.map((child) => child.lastActive)),
       isBusy: isBusy(thread) || children.some((child) => child.isBusy),
       matches: ownMatch || children.some((child) => child.matches),
+      needsInput: thread.hasPendingInteraction || children.some((child) => child.needsInput),
+      unread: thread.isUnread || children.some((child) => child.unread),
     };
   };
 
@@ -197,17 +210,28 @@ export function buildModel(input: ModelInput): Model {
   const shownFamilies = families
     .filter((family) => selected.size === 0 || selected.has(family.groupKey))
     .filter((family) => queryTerms.length === 0 || family.root.matches)
-    .sort((a, b) => b.root.lastActive - a.root.lastActive);
+    .filter(
+      (family) =>
+        input.attention === null ||
+        (input.attention === "input" ? family.root.needsInput : family.root.unread),
+    )
+    // Threads waiting for the user lead every group.
+    .sort(
+      (a, b) =>
+        Number(b.root.needsInput) - Number(a.root.needsInput) || b.root.lastActive - a.root.lastActive,
+    );
 
   let groups: Group[];
   if (mode === "time") {
     const buckets = new Map<BucketId, Family[]>();
     for (const family of shownFamilies) {
-      const bucket: BucketId = family.root.thread.isPinned
-        ? "pinned"
-        : family.root.isBusy
-          ? "now"
-          : recencyBucket(family.root.lastActive, now);
+      const bucket: BucketId = family.root.needsInput
+        ? "input"
+        : family.root.thread.isPinned
+          ? "pinned"
+          : family.root.isBusy
+            ? "now"
+            : recencyBucket(family.root.lastActive, now);
       const list = buckets.get(bucket) ?? [];
       list.push(family);
       buckets.set(bucket, list);
@@ -241,7 +265,14 @@ export function buildModel(input: ModelInput): Model {
   }
 
   const shown = shownFamilies.reduce((sum, family) => sum + 1 + countDescendants(family.root), 0);
-  return { groups, legend, total: visible.length, shown };
+  return {
+    groups,
+    legend,
+    total: visible.length,
+    shown,
+    inputCount: visible.filter((thread) => thread.hasPendingInteraction).length,
+    unreadCount: visible.filter((thread) => thread.isUnread).length,
+  };
 }
 
 function comparePinned(a: Family, b: Family): number {

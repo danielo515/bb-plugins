@@ -8,7 +8,12 @@ description: Explain or troubleshoot the Chroma Threads sidebar list (threads gr
 A replacement sidebar thread list (`experimental_threadList`, id `chroma`).
 Activate it under Settings → Appearance → Sidebar if another list is pinned.
 
-- **Time mode** (default): Pinned, Running (busy or waiting for input), Last
+- **Attention**: threads waiting for the user (pending question/approval,
+  including collapsed sub-threads) form a "Needs you" group at the top and get
+  a pulsing dot, tinted row and "Needs you" tag; unread threads get a solid
+  dot and bold title. The "N need you · N unread" pills under the legend
+  filter to those threads (not persisted).
+- **Time mode** (default): Needs you, Pinned, Running (busy), Last
   hour, Today, Yesterday, This week, This month, Older (collapsed by default).
   A family (a thread and its sub-threads) is placed by its latest activity.
   Each bucket header shows a bar with the colour mix of its threads.
