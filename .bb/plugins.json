@@ -22,6 +22,10 @@
     {
       "name": "background-audits",
       "source": "./plugins/background-audits"
+    },
+    {
+      "name": "chroma-threads",
+      "source": "./plugins/chroma-threads"
     }
   ]
 }
