@@ -3,6 +3,7 @@ import type { BucketId, Lang } from "./time";
 const STRINGS = {
   es: {
     buckets: {
+      input: "Te necesitan",
       pinned: "Fijados",
       now: "En marcha",
       hour: "Última hora",
@@ -26,9 +27,14 @@ const STRINGS = {
     menu: "Acciones del hilo",
     lastActivity: "Última actividad",
     created: "Creado",
+    needsYou: "Te necesita",
+    needsYouCount: (count: number) => `${count} te necesita${count === 1 ? "" : "n"}`,
+    unreadCount: (count: number) => `${count} sin leer`,
+    showOnly: "Mostrar solo estos",
   },
   en: {
     buckets: {
+      input: "Needs you",
       pinned: "Pinned",
       now: "Running",
       hour: "Last hour",
@@ -52,6 +58,10 @@ const STRINGS = {
     menu: "Thread actions",
     lastActivity: "Last activity",
     created: "Created",
+    needsYou: "Needs you",
+    needsYouCount: (count: number) => `${count} need${count === 1 ? "s" : ""} you`,
+    unreadCount: (count: number) => `${count} unread`,
+    showOnly: "Show only these",
   },
 };
 

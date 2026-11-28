@@ -1,8 +1,9 @@
 // Recency buckets and short age labels for thread rows.
 
-export type BucketId = "pinned" | "now" | "hour" | "today" | "yesterday" | "week" | "month" | "older";
+export type BucketId = "input" | "pinned" | "now" | "hour" | "today" | "yesterday" | "week" | "month" | "older";
 
 export const BUCKET_ORDER: readonly BucketId[] = [
+  "input",
   "pinned",
   "now",
   "hour",
@@ -23,7 +24,7 @@ function startOfDay(time: number): number {
 }
 
 /** The recency bucket of a thread last active at `time` (not pinned, not busy). */
-export function recencyBucket(time: number, now: number): Exclude<BucketId, "pinned" | "now"> {
+export function recencyBucket(time: number, now: number): Exclude<BucketId, "input" | "pinned" | "now"> {
   if (now - time < HOUR) return "hour";
   const today = startOfDay(now);
   if (time >= today) return "today";

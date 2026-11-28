@@ -18,6 +18,7 @@ import { hueColor, type ThreadColor } from "@/lib/colors";
 import {
   buildModel,
   flattenDescendants,
+  type AttentionFilter,
   type Family,
   type Group,
   type LegendEntry,
@@ -26,6 +27,11 @@ import {
 import { strings, type Strings } from "@/lib/strings";
 import { ageLabel, detectLang, fullDate, type Lang } from "@/lib/time";
 import { isHueMap, isMode, isStringArray, usePersistentState } from "@/hooks/usePersistentState";
+
+// bb's own "needs you" colour; themes without it fall back to primary.
+const ATTENTION = "var(--attention,var(--primary))";
+const ATTENTION_FG = "var(--attention-foreground,var(--primary-foreground))";
+const ATTENTION_SURFACE = `color-mix(in oklab, ${ATTENTION} 14%, transparent)`;
 
 const PERSONAL_GRADIENT =
   "linear-gradient(135deg, oklch(0.7 0.14 20), oklch(0.7 0.14 140), oklch(0.7 0.14 260))";
@@ -64,6 +70,7 @@ export function ChromaThreadList(props: PluginThreadListProps) {
     isHueMap,
   );
   const [query, setQuery] = useState("");
+  const [attention, setAttention] = useState<AttentionFilter>(null);
 
   const model = useMemo(
     () =>
@@ -74,11 +81,12 @@ export function ChromaThreadList(props: PluginThreadListProps) {
         mode,
         query,
         selectedKeys,
+        attention,
         now,
         personalLabel: t.personal,
         bucketLabels: t.buckets,
       }),
-    [threads, projects, hueOverrides, mode, query, selectedKeys, now, t],
+    [threads, projects, hueOverrides, mode, query, selectedKeys, attention, now, t],
   );
 
   const toggleIn = useCallback(
@@ -108,7 +116,7 @@ export function ChromaThreadList(props: PluginThreadListProps) {
   );
 
   const searching = query.trim() !== "";
-  const filtering = selectedKeys.length > 0 || searching;
+  const filtering = selectedKeys.length > 0 || searching || attention !== null;
 
   return (
     <div className="flex min-h-full w-full min-w-0 flex-col gap-1 overflow-x-hidden pb-4 text-sm" data-chroma-threads="">
@@ -167,6 +175,13 @@ export function ChromaThreadList(props: PluginThreadListProps) {
           onToggle={(key) => toggleIn(setSelectedKeys, key)}
           onRecolor={recolor}
         />
+        <AttentionBar
+          inputCount={model.inputCount}
+          unreadCount={model.unreadCount}
+          active={attention}
+          onToggle={(value) => setAttention((previous) => (previous === value ? null : value))}
+          t={t}
+        />
         {filtering ? (
           <div className="flex items-center justify-between px-0.5 text-[11px] text-muted-foreground">
             <span>
@@ -178,6 +193,7 @@ export function ChromaThreadList(props: PluginThreadListProps) {
               onClick={() => {
                 setSelectedKeys([]);
                 setQuery("");
+                setAttention(null);
               }}
             >
               {t.clearFilters}
@@ -211,6 +227,84 @@ export function ChromaThreadList(props: PluginThreadListProps) {
         ))
       )}
     </div>
+  );
+}
+
+/** "2 need you · 4 unread": always visible, each one filters the list. */
+function AttentionBar({
+  inputCount,
+  unreadCount,
+  active,
+  onToggle,
+  t,
+}: {
+  inputCount: number;
+  unreadCount: number;
+  active: AttentionFilter;
+  onToggle(value: "input" | "unread"): void;
+  t: Strings;
+}) {
+  if (inputCount === 0 && unreadCount === 0 && active === null) return null;
+  const pill = "inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors";
+  return (
+    <div className="flex flex-wrap gap-1">
+      {inputCount > 0 || active === "input" ? (
+        <button
+          type="button"
+          aria-pressed={active === "input"}
+          title={t.showOnly}
+          onClick={() => onToggle("input")}
+          className={cn(
+            pill,
+            active === "input" ? "font-semibold" : "text-foreground hover:brightness-110",
+          )}
+          style={{
+            borderColor: ATTENTION,
+            background: active === "input" ? ATTENTION : ATTENTION_SURFACE,
+            color: active === "input" ? ATTENTION_FG : undefined,
+          }}
+        >
+          <AttentionDot kind="input" inverted={active === "input"} />
+          {t.needsYouCount(inputCount)}
+        </button>
+      ) : null}
+      {unreadCount > 0 || active === "unread" ? (
+        <button
+          type="button"
+          aria-pressed={active === "unread"}
+          title={t.showOnly}
+          onClick={() => onToggle("unread")}
+          className={cn(
+            pill,
+            active === "unread"
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border text-foreground hover:bg-accent",
+          )}
+        >
+          <AttentionDot kind="unread" inverted={active === "unread"} />
+          {t.unreadCount(unreadCount)}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The left-column marker: a pulsing ring for "needs you", a solid dot for unread. */
+function AttentionDot({ kind, inverted = false }: { kind: "input" | "unread"; inverted?: boolean }) {
+  if (kind === "unread") {
+    return (
+      <span
+        aria-hidden
+        className={cn("size-2 shrink-0 rounded-full", inverted ? "bg-primary-foreground" : "bg-primary")}
+      />
+    );
+  }
+  const fill = { background: inverted ? ATTENTION_FG : ATTENTION };
+  return (
+    <span aria-hidden className="relative flex size-2.5 shrink-0">
+      <span className="absolute inset-0 animate-ping rounded-full opacity-70" style={fill} />
+      <span className="relative size-2.5 rounded-full" style={fill} />
+    </span>
   );
 }
 
@@ -321,7 +415,8 @@ function GroupSection({
             }}
           />
         ) : null}
-        <span className="truncate">{group.label}</span>
+        {group.id === "input" ? <AttentionDot kind="input" /> : null}
+        <span className={cn("truncate", group.id === "input" && "text-foreground")}>{group.label}</span>
         <span className="tabular-nums font-normal normal-case">{count}</span>
         {mode === "time" ? <MixBar families={group.families} /> : null}
       </button>
@@ -482,11 +577,16 @@ const ThreadRow = memo(function ThreadRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const target = useMemo(() => actionTarget(thread), [thread]);
 
+  // Covers collapsed sub-threads too: resolveThreadStatus folds them in.
+  const needsInput = status.indicator === "waiting-for-input";
+  const unread = thread.isUnread || status.indicator === "unread-success" || status.indicator === "unread-error";
+
   const accent = hueColor(color.hue);
   const style = {
     "--chroma": accent,
     paddingLeft: `${10 + depth * 14}px`,
-    background: isActive ? hueColor(color.hue, 0.18) : undefined,
+    background: isActive ? hueColor(color.hue, 0.18) : needsInput ? ATTENTION_SURFACE : undefined,
+    ...(needsInput ? { boxShadow: `inset 0 0 0 1px ${ATTENTION}` } : {}),
   } as CSSProperties;
   const barStyle: CSSProperties = dashed
     ? {
@@ -520,29 +620,42 @@ const ThreadRow = memo(function ThreadRow({
           title={`${thread.displayTitle}\n${t.lastActivity}: ${fullDate(lastActive, lang)}\n${t.created}: ${fullDate(thread.createdAt, lang)}`}
           className={cn(
             "relative flex items-start gap-2 rounded-md py-1.5 pr-8 no-underline transition-colors",
-            !isActive && "hover:bg-accent/60",
-            layout !== null && "ring-1 ring-inset ring-[color:var(--chroma)]",
+            !isActive && !needsInput && "hover:bg-accent/60",
+            !needsInput && layout !== null && "ring-1 ring-inset ring-[color:var(--chroma)]",
           )}
         >
           <span aria-hidden className="absolute inset-y-1.5 w-[3px] rounded-full" style={barStyle} />
-          <span className="mt-[3px] flex size-4 shrink-0 items-center justify-center">
-            {status.indicator !== "none" || status.rowStatus !== null ? (
+          <span className="mt-[3px] flex size-4 shrink-0 items-center justify-center" title={status.label ?? undefined}>
+            {needsInput ? (
+              <AttentionDot kind="input" />
+            ) : unread && (status.indicator === "none" || status.indicator === "unread-success") && status.rowStatus === null ? (
+              <AttentionDot kind="unread" />
+            ) : status.indicator !== "none" || status.rowStatus !== null ? (
               <ThreadStatusGlyph indicator={status.indicator} rowStatus={status.rowStatus} size="compact" />
-            ) : (
-              <span className="size-1.5 rounded-full" style={{ background: accent, opacity: 0.55 }} />
-            )}
+            ) : null}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span
               className={cn(
                 "whitespace-normal break-words text-[13px] leading-snug [overflow-wrap:anywhere]",
-                thread.isUnread ? "font-semibold text-foreground" : "text-foreground/90",
+                unread || needsInput ? "font-semibold text-foreground" : "text-foreground/90",
               )}
             >
               {thread.displayTitle}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
-              <span className="shrink-0 tabular-nums" style={{ color: depth === 0 ? accent : undefined }}>
+              {needsInput ? (
+                <span
+                  className="shrink-0 rounded px-1 font-semibold"
+                  style={{ background: ATTENTION, color: ATTENTION_FG }}
+                >
+                  {t.needsYou}
+                </span>
+              ) : null}
+              <span
+                className={cn("shrink-0 tabular-nums", unread && "font-semibold")}
+                style={{ color: depth === 0 ? accent : undefined }}
+              >
                 {ageLabel(lastActive, now, lang)}
               </span>
               {meta.map((item, index) => (
