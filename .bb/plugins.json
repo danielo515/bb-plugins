@@ -4,10 +4,6 @@
   "name": "danielo-bb-plugins",
   "plugins": [
     {
-      "name": "reviewed-files",
-      "source": "./plugins/reviewed-files"
-    },
-    {
       "name": "existing-worktree",
       "source": "./plugins/existing-worktree"
     },
